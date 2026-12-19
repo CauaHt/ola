@@ -1,0 +1,633 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uma surpresa para você ❤️</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #080608;
+    font-family: Georgia, serif;
+}
+
+.scene {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: manipulation;
+    cursor: crosshair;
+}
+
+.hint {
+    position: fixed;
+    bottom: 35px;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    color: #dca5b2;
+    font-size: 13px;
+    letter-spacing: 2px;
+    animation: pulse 2s infinite;
+    pointer-events: none;
+    z-index: 2;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: .5; }
+    50% { opacity: 1; }
+}
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.85);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    z-index: 10;
+}
+
+.letter {
+    background: #fff4e9;
+    color: #70414a;
+    width: min(92vw, 550px);
+    max-height: 85dvh;
+    padding: 30px 25px;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 0 50px #d47b9a44;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overflow-wrap: break-word;
+    animation: openLetter .7s ease;
+}
+
+.letter h2 {
+    font-size: 27px;
+    margin-bottom: 22px;
+}
+
+.letter p {
+    font-size: 16px;
+    line-height: 1.6;
+    white-space: pre-line;
+}
+
+.letter::-webkit-scrollbar {
+    width: 5px;
+}
+
+.letter::-webkit-scrollbar-thumb {
+    background: #c47b91;
+    border-radius: 10px;
+}
+
+@media (max-width: 600px) {
+    .letter {
+        width: 94vw;
+        max-height: 82dvh;
+        padding: 22px 16px;
+    }
+
+    .letter h2 {
+        font-size: 23px;
+    }
+
+    .letter p {
+        font-size: 14px;
+        line-height: 1.5;
+    }
+}
+
+.close {
+    margin-top: 25px;
+    border: none;
+    background: #a34f68;
+    color: white;
+    padding: 12px 25px;
+    border-radius: 20px;
+    cursor: pointer;
+}
+
+@keyframes openLetter {
+    from {
+        opacity: 0;
+        transform: scale(.7) rotate(-5deg);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) rotate(0);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="scene">
+    <canvas id="canvas"></canvas>
+</div>
+
+<div class="overlay" id="overlay">
+    <div class="letter">
+        <h2>Para você ❤️</h2>
+        <p id="message"></p>
+        <button class="close" onclick="closeLetter()">
+            Fechar ❤️
+        </button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let W = window.innerWidth;
+let H = window.innerHeight;
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+// PERSONALIZE SUA MENSAGEM AQUI
+
+const LETTER_MESSAGE = `Meu bem, minha gostosaaaa, eu te amooooo! ❤️
+
+Obrigado por tudo que você faz por mim e pela gente. Você é incrível, nunca duvide disso!
+
+Quero que você saiba que é:
+
+1. Linda
+2. Maravilhosa
+3. Perfeita
+4. Incrível
+5. Inteligente
+6. Carinhosa
+7. Especial
+8. Encantadora
+9. Fascinante
+10. Inesquecível
+11. Divertida
+12. Engraçada
+13. Fofa
+14. Delicada
+15. Meiga
+16. Elegante
+17. Charmosa
+18. Deslumbrante
+19. Radiante
+20. Brilhante
+21. Talentosa
+22. Admirável
+23. Inspiradora
+24. Corajosa
+25. Forte
+26. Determinada
+27. Gentil
+28. Amorosa
+29. Atenciosa
+30. Compreensiva
+31. Companheira
+32. Única
+33. Preciosa
+34. Extraordinária
+35. Surpreendente
+36. Cativante
+37. Sorridente
+38. Maravilhosamente especial
+39. Dona de um sorriso lindo
+40. Dona de um olhar encantador
+41. Uma pessoa de coração enorme
+42. Minha princesa
+43. Minha menina favorita
+44. Meu amorzinho
+45. Meu porto seguro
+46. Minha felicidade
+47. Meu presente favorito
+48. A pessoa que ilumina meus dias
+49. A mulher dos meus sonhos
+50. O amor da minha vida!
+
+Eu poderia passar horas falando todas as suas qualidades e ainda assim não seria suficiente para descrever o quanto você é especial pra mim.
+
+Eu te amo muito, minha princesa! ❤️`;
+
+
+// IMAGEM DO BUQUÊ
+const image = new Image();
+image.src = "Buque-Floral-com-Margaridas.webp";
+
+const sourceCanvas = document.createElement("canvas");
+const sourceCtx = sourceCanvas.getContext("2d", {
+    willReadFrequently: true
+});
+
+const chars = ".,:;!|iIl1+*#%@";
+
+let particles = [];
+let petals = [];
+
+let elapsedTime = 0;
+let startTime = 0;
+
+let imageLoaded = false;
+let envelopeVisible = false;
+
+// CARTINHA
+let envelopeX = 0;
+let envelopeY = 0;
+
+let targetX = 0;
+let targetY = 0;
+
+let nextDirectionTime = 0;
+
+let velocityX = 0;
+let velocityY = 0;
+
+const envelopeSize = 35;
+
+// RESPONSIVIDADE
+function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (imageLoaded) {
+        prepareBouquet();
+        createPetals();
+    }
+}
+
+window.addEventListener("resize", resizeCanvas);
+
+// PREPARAR BUQUÊ EM CARACTERES
+function prepareBouquet() {
+    const imageSize = 520;
+
+    sourceCanvas.width = imageSize;
+    sourceCanvas.height = imageSize;
+
+    sourceCtx.clearRect(0, 0, imageSize, imageSize);
+
+    sourceCtx.drawImage(
+        image,
+        0,
+        0,
+        imageSize,
+        imageSize
+    );
+
+    const data = sourceCtx.getImageData(
+        0, 0, imageSize, imageSize
+    ).data;
+
+    const total = imageSize * imageSize;
+    const background = new Uint8Array(total);
+    const queue = new Int32Array(total);
+
+    let head = 0;
+    let tail = 0;
+
+    // REMOVER FUNDO BRANCO
+    function isWhiteBackground(index) {
+        const i = index * 4;
+
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        return r > 239 &&
+            g > 239 &&
+            b > 239 &&
+            Math.max(r, g, b) - Math.min(r, g, b) < 13;
+    }
+
+    function addToQueue(index) {
+        if (background[index]) return;
+        if (!isWhiteBackground(index)) return;
+
+        background[index] = 1;
+        queue[tail++] = index;
+    }
+
+    for (let x = 0; x < imageSize; x++) {
+        addToQueue(x);
+        addToQueue((imageSize - 1) * imageSize + x);
+    }
+
+    for (let y = 0; y < imageSize; y++) {
+        addToQueue(y * imageSize);
+        addToQueue(y * imageSize + imageSize - 1);
+    }
+
+    while (head < tail) {
+        const index = queue[head++];
+        const x = index % imageSize;
+        const y = Math.floor(index / imageSize);
+
+        if (x > 0) addToQueue(index - 1);
+        if (x < imageSize - 1) addToQueue(index + 1);
+        if (y > 0) addToQueue(index - imageSize);
+        if (y < imageSize - 1) addToQueue(index + imageSize);
+    }
+
+    // AJUSTAR BUQUÊ AO TAMANHO DA TELA
+    const scale = Math.min(
+        W * 0.88 / imageSize,
+        H * 0.68 / imageSize
+    );
+
+    const drawSize = imageSize * scale;
+
+    const imageX = (W - drawSize) / 2;
+    const imageY = (H - drawSize) / 2 - H * 0.03;
+
+    particles = [];
+
+    const step = 4;
+
+    for (let y = 0; y < imageSize; y += step) {
+        for (let x = 0; x < imageSize; x += step) {
+
+            const index = y * imageSize + x;
+
+            if (background[index]) continue;
+
+            const i = index * 4;
+
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+
+            const brightness = (r + g + b) / 3;
+
+            const charIndex = Math.floor(
+                brightness / 255 * (chars.length - 1)
+            );
+
+            particles.push({
+                x: imageX + x * scale,
+                y: imageY + y * scale,
+                color: `rgb(${r},${g},${b})`,
+                char: chars[charIndex],
+                delay: Math.random() * 1.8 +
+                    (y / imageSize) * 2.2
+            });
+        }
+    }
+}
+
+// CARTINHA
+function drawEnvelope(x, y) {
+    ctx.save();
+
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(elapsedTime * 5) * .18);
+
+    ctx.shadowBlur = 22;
+    ctx.shadowColor = "#f6a9c5";
+
+    ctx.fillStyle = "#fff1e9";
+    ctx.fillRect(-25, -17, 50, 34);
+
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = "#c66d87";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(-25, -17);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(25, -17);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-25, 17);
+    ctx.lineTo(-3, 0);
+    ctx.moveTo(25, 17);
+    ctx.lineTo(3, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = "#d94f76";
+    ctx.font = "18px serif";
+    ctx.fillText("♥", -8, 7);
+
+    ctx.restore();
+}
+
+// PÉTALAS
+function createPetals() {
+    petals = [];
+
+    for (let i = 0; i < 25; i++) {
+        petals.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            speed: .5 + Math.random() * 1.2,
+            size: 2 + Math.random() * 4,
+            rotation: Math.random() * Math.PI
+        });
+    }
+}
+
+function drawPetals() {
+    petals.forEach(p => {
+        p.y += p.speed;
+        p.x += Math.sin(elapsedTime + p.y * .01);
+        p.rotation += .01;
+
+        if (p.y > H + 10) {
+            p.y = -10;
+            p.x = Math.random() * W;
+        }
+
+        ctx.save();
+
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+
+        ctx.globalAlpha = .5;
+        ctx.fillStyle = "#e87896";
+
+        ctx.beginPath();
+        ctx.ellipse(
+            0, 0,
+            p.size,
+            p.size * .55,
+            0,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+        ctx.restore();
+    });
+
+    ctx.globalAlpha = 1;
+}
+
+// ESCOLHER NOVO DESTINO DA CARTA
+function chooseNewTarget() {
+    const margin = 45;
+
+    targetX = margin + Math.random() * (W - margin * 2);
+    targetY = margin + Math.random() * (H - margin * 2);
+
+    // Mudar de direção em intervalos imprevisíveis
+    nextDirectionTime =
+        elapsedTime + 0.25 + Math.random() * 0.65;
+}
+
+// MOVIMENTO DA CARTA
+function moveEnvelope() {
+    if (elapsedTime >= nextDirectionTime) {
+        chooseNewTarget();
+    }
+
+    const dx = targetX - envelopeX;
+    const dy = targetY - envelopeY;
+
+    const distance = Math.hypot(dx, dy) || 1;
+
+    // Velocidade variável
+    const speed = 16 + Math.sin(elapsedTime * 8) * 2;
+
+    const desiredVX = (dx / distance) * speed;
+    const desiredVY = (dy / distance) * speed;
+
+    // Aceleração rápida para fugir
+    velocityX += (desiredVX - velocityX) * 0.12;
+    velocityY += (desiredVY - velocityY) * 0.12;
+
+    envelopeX += velocityX;
+    envelopeY += velocityY;
+
+    // Garantir que não saia da tela
+    envelopeX = Math.max(30, Math.min(W - 30, envelopeX));
+    envelopeY = Math.max(30, Math.min(H - 30, envelopeY));
+}
+
+// ANIMAÇÃO PRINCIPAL
+function animate(timestamp) {
+    if (!startTime) startTime = timestamp;
+
+    elapsedTime = (timestamp - startTime) / 1000;
+
+    ctx.fillStyle = "#080608";
+    ctx.fillRect(0, 0, W, H);
+
+    // REVELAÇÃO DO BUQUÊ
+    particles.forEach(p => {
+        const progress = elapsedTime - p.delay;
+
+        if (progress <= 0) return;
+
+        ctx.globalAlpha = Math.min(1, progress * 2);
+        ctx.fillStyle = p.color;
+        ctx.font = "5.5px monospace";
+
+        ctx.fillText(p.char, p.x, p.y);
+    });
+
+    ctx.globalAlpha = 1;
+
+    drawPetals();
+
+    // CARTINHA FUGINDO PELA TELA
+    if (elapsedTime > 4.5) {
+
+        if (!envelopeVisible) {
+            envelopeVisible = true;
+
+            envelopeX = W / 2;
+            envelopeY = H / 2;
+
+            chooseNewTarget();
+        }
+
+        moveEnvelope();
+        drawEnvelope(envelopeX, envelopeY);
+    }
+
+    requestAnimationFrame(animate);
+}
+
+// CAPTURAR CARTINHA
+function catchEnvelope(event) {
+    if (!envelopeVisible) return;
+
+    const rect = canvas.getBoundingClientRect();
+
+    const x = (event.clientX - rect.left) * W / rect.width;
+    const y = (event.clientY - rect.top) * H / rect.height;
+
+    const distance = Math.hypot(
+        x - envelopeX,
+        y - envelopeY
+    );
+
+    // ÁREA DE ACERTO PEQUENA
+    if (distance < envelopeSize * 0.65) {
+
+        envelopeVisible = false;
+
+        document.getElementById("message").textContent =
+            LETTER_MESSAGE;
+
+        document.getElementById("overlay").style.display = "flex";
+    }
+}
+
+canvas.addEventListener("pointerdown", catchEnvelope);
+
+// FECHAR CARTA
+function closeLetter() {
+    document.getElementById("overlay").style.display = "none";
+}
+
+// INICIAR
+image.onload = () => {
+    imageLoaded = true;
+
+    resizeCanvas();
+    createPetals();
+
+    requestAnimationFrame(animate);
+};
+
+image.onerror = () => {
+    alert(
+        "Não foi possível carregar o buquê. " +
+        "Verifique se Buque-Floral-com-Margaridas.webp está na mesma pasta do HTML."
+    );
+};
+
+</script>
+
+</body>
+</html>
